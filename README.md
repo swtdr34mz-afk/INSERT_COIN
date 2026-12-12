@@ -117,3 +117,32 @@ Locally (Linux x86-64), the simulator and its tests (the screens' pixel type is 
 GPL-3.0-only (see `LICENSE`), as Blop / OSR-1 it is based on. fm1-base and felucca-bsp stay under MPL-2.0. The intro's
 title type is Press Start 2P (SIL OFL 1.1). The installable package carries three files of JieLi's AC79 SDK (Apache-2.0).
 Every borrowed part is listed in `CREDITS.md`.
+
+## MIDI CC
+
+Every knob from MIDI CC (any channel), the same scheme in every swtdr34mz FM-1 firmware: each page's K1-K4, the
+pages in their order, from CC 20 up; 0..127 spread over the knob's range.
+
+| page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| MAIN | 20 | 21 | 22 | 23 |
+| FX | 24 | 25 | 26 | 27 |
+| CHORDS | 28 | 29 | 30 | 31 |
+| GROOVE | 32 | 33 | 34 | 35 |
+| BASS | 36 | 37 | 38 | 39 |
+| MELODY | 40 | 41 | 42 | 43 |
+| DRUMS | 44 | 45 | 46 | 47 |
+| MELODY 2 | 48 | 49 | 50 | 51 |
+| GAME | 52 | 53 | 54 | 55 |
+| ARP | 56 | 57 | 58 | 59 |
+| DRUM STUDIO | 60 | 61 | 62 | 63 |
+
+**PROGRAM CHANGE** 0..n picks the set (1 = the second, and so on).
+
+## v0.10.0: MIDI CC
+
+<!-- no-announce -->
+Every knob from MIDI CC: each page's K1-K4 in the pages' order from CC 20 (MAIN 20-23 ... DRUM STUDIO 60-63),
+0..127 over the knob's range - the scheme all swtdr34mz FM-1 firmwares share. PROGRAM CHANGE picks the set.
+(Thanks eighthblackbird for the wish!)
+
