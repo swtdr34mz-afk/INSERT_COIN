@@ -1,0 +1,21 @@
+# MIDI CC and PROGRAM CHANGE (the scheme of every swtdr34mz FM-1 firmware: CC 20-23 MAIN's knobs, then 4 a page)
+#   build/host/insertcoin_host tests/midi.txt build/host
+wait 3200
+expect grid 0
+midi C0 03 00
+wait 50
+expect grid 3
+midi C0 00 00
+wait 50
+expect grid 0
+# MAIN's CUTOFF from CC 20, 0..100
+midi B0 14 00
+wait 50
+expect cutoff 0
+midi B0 14 7F
+wait 50
+expect cutoff 100
+# FX (the second page): CC 27 its REVERB
+midi B0 1B 00
+wait 50
+expect reverb 0

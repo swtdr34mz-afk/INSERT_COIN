@@ -473,6 +473,10 @@ static float ck_bpm;                              /* the tempo it gives (0: no c
 static uint32_t ck_seen_seq;
 static uint8_t ck_placed;                         /* the engine's steps follow the beats */
 
+/* CC and PROGRAM CHANGE come in on the 1 kHz tick (an interrupt): kept here, done in app_frame */
+#define CQ 32
+static volatile uint32_t cq[CQ], cq_w, cq_r;
+
 void app_tick(void)
 {
     uint32_t pkt, now;
@@ -481,6 +485,10 @@ void app_tick(void)
         uint32_t st = pkt >> 8 & 0xFFu;
         if (st >= 0xF8u && st <= 0xFCu && st != 0xF9u)
             clk_in_ms = plat_ms();
+        if ((st & 0xF0u) == 0xB0u || (st & 0xF0u) == 0xC0u) {   /* the knobs (CC 20 up), PROGRAM CHANGE: for app_frame */
+            if (cq_w - cq_r < CQ) cq[cq_w++ % CQ] = pkt;
+            continue;
+        }
         if (port != PORT_USB) continue;
         now = plat_ms();
         switch (st) {
@@ -1002,6 +1010,34 @@ static void knob(int k, int32_t e)
     *d->v = (uint8_t)n;
     apply_group(d->grp);
     dirty();
+}
+
+static void encoder(int k, int32_t e);
+
+/* MIDI CC, the same scheme in every swtdr34mz FM-1 firmware: the four knobs of each page, in the pages' order, from
+ * CC 20 up - MAIN's on 20-23, FX's on 24-27 and so on; 0..127 spread over the knob's range. */
+#define CC_FIRST 20
+static void cc_in(uint32_t n, uint32_t v)
+{
+    const kdef_t *d;
+    int32_t x;
+    if (n < CC_FIRST || n >= CC_FIRST + 4u * NPAGE) return;
+    d = &KD[(n - CC_FIRST) / 4][(n - CC_FIRST) % 4];
+    if (!d->v) return;
+    prev_drums = set.drums;
+    if (d->v == &set.msound) x = MEL_PRESET[((int32_t)v * (NMEL_PRESET - 1) + 63) / 127];   /* the melody's ones */
+    else x = d->lo + ((int32_t)v * (d->hi - d->lo) + 63) / 127;
+    if (d->v == &set.dkit) x = clamp(x, 0, kits_unlocked() - 1);                            /* the kits unlocked */
+    if (x == *d->v) return;
+    *d->v = (uint8_t)x;
+    apply_group(d->grp);
+    dirty();
+}
+
+static void pc_in(uint32_t n)        /* PROGRAM CHANGE 0..: the set, as SELECT picks it */
+{
+    if (n >= NGRID || n == set.grid) return;
+    encoder(EN_SELECT, (int32_t)n - (int32_t)set.grid);
 }
 
 static void encoder(int k, int32_t e)
@@ -2768,6 +2804,12 @@ void app_frame(void)
 {
     uint32_t now = plat_ms();
     input();
+    while (cq_r != cq_w) {               /* MIDI CC / PROGRAM CHANGE from the tick */
+        uint32_t q = cq[cq_r % CQ];
+        cq_r++;
+        if ((q >> 8 & 0xF0u) == 0xB0u) cc_in(q >> 16 & 0x7Fu, q >> 24 & 0x7Fu);
+        else pc_in(q >> 16 & 0x7Fu);
+    }
     if (sc.title < 0.5f && sc.started) demo_tick(now);   /* the attract mode: every pass, so its notes land on the steps */
     if (now - ui.frame_at >= 40u) {
         float dt = ui.frame_at ? (float)(now - ui.frame_at) * 0.001f : 0.04f;
